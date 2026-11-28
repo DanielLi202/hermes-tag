@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep loading when Hermes no longer bundles DingTalk or Feishu in core: wrap the adapter registered by the
+  `dingtalk` / `feishu` platform plugin instead (read via `gateway.platform_registry`), and skip only that
+  platform's wrapper when no adapter is registered, instead of failing the whole plugin.
+
 ## [0.5.0] - 2026-11-03
 
 ### Changed

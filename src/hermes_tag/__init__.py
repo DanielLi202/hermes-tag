@@ -1,5 +1,10 @@
+import importlib
+import logging
+
 from .core import PlatformSeam, TagConfig as FeishuTagConfig, TagEngine, TagStore as FeishuTagStore
-from .base import HermesCronAPI, assert_real_seams
+from .base import BasePlatformUnavailable, HermesCronAPI, assert_real_seams
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "FeishuTagAdapter",
@@ -38,12 +43,15 @@ def register(ctx):
             description="Hermes Tag commands",
             args_hint="help | status | admin count | standing ...",
         )
-    from .platforms.feishu import register as _register_feishu
-    _register_feishu(ctx)
-    from .platforms.slack import register as _register_slack
-    _register_slack(ctx)
-    from .platforms.dingtalk import register as _register_dingtalk
-    _register_dingtalk(ctx)
+    for platform in ("feishu", "slack", "dingtalk"):
+        try:
+            module = importlib.import_module(f".platforms.{platform}", __name__)
+        except BasePlatformUnavailable as exc:
+            # One missing platform (e.g. DingTalk users who never installed the dingtalk plugin) must not
+            # take /tag and the other wrappers down with it.
+            logger.info("hermes-tag: not wrapping %s: %s", platform, exc)
+            continue
+        module.register(ctx)
 
 
 def __getattr__(name: str):

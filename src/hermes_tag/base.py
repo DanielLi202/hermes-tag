@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 from dataclasses import is_dataclass, replace
+import importlib
 from pathlib import Path
 import inspect
 import json
@@ -11,6 +13,7 @@ import mimetypes
 import os
 import re
 import shutil
+import sys
 import time
 from typing import Any
 
@@ -53,6 +56,38 @@ def capture_platform_registration(module: Any) -> dict[str, Any]:
     if len(calls) != 1:
         raise RuntimeError(f"Bundled register() must register exactly one platform, got {len(calls)}")
     return calls[0]
+
+
+class BasePlatformUnavailable(ImportError):
+    """Nothing to wrap: this Hermes no longer bundles the platform and no plugin registered it first."""
+
+
+def load_base_platform(name: str) -> tuple[Any, dict[str, Any]]:
+    """The adapter module hermes-tag wraps for *name*, and the registration kwargs it re-registers with.
+
+    1. Core's bundled ``plugins.platforms.<name>.adapter`` (every Hermes that still ships the platform).
+    2. Otherwise the platform plugin that registered *name* before hermes-tag (``feishu`` from
+       hermes-official-plugins, ``dingtalk`` from hermes-labs-plugins), read from the published
+       ``gateway.platform_registry``: no import of another plugin's private module path, which the loader
+       names ``hermes_plugins.<slug>`` or ``hermes_plugins.<slug>__home_<digest>`` per profile.
+    """
+    module_name = f"plugins.platforms.{name}.adapter"
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        if not (exc.name and module_name.startswith(exc.name)):
+            raise  # the bundled adapter exists but a dependency of it is missing
+    else:
+        return module, capture_platform_registration(module)
+    from gateway.platform_registry import platform_registry
+    # loaded_entries(), not get(): get() resolves a deferred entry, and that import from inside register() blocks
+    # until the plugin load times out.
+    entry = next((e for e in platform_registry.loaded_entries() if e.name == name), None)
+    if entry is None or entry.plugin_name == "hermes-tag":
+        raise BasePlatformUnavailable(f"Hermes has no '{name}' adapter to wrap (install the '{name}' plugin)")
+    module = sys.modules[entry.adapter_factory.__module__]
+    kwargs = {f.name: getattr(entry, f.name) for f in dataclasses.fields(entry) if f.name not in {"source", "plugin_name"}}
+    return module, kwargs
 
 
 class HermesCronAPI:

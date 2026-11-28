@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field, replace
-import importlib
 import json
 import os
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ from ..base import (
     _tag_extra,
     assert_real_seams,
     capture_platform_registration,
+    load_base_platform,
 )
 from ..core import TagConfig as FeishuTagConfig, TagStore as FeishuTagStore
 
@@ -22,13 +22,13 @@ BASE_FEISHU_MODULE = ""
 
 
 def _load_base_feishu_module() -> Any:
-    return importlib.import_module("plugins.platforms.feishu.adapter")
+    return load_base_platform("feishu")[0]
 
 
 if os.getenv("HERMES_PLUGIN_FEISHU_USE_STUBS") != "1":
     from gateway.config import PlatformConfig
     from gateway.platforms.base import MessageEvent, MessageType
-    _base_feishu = _load_base_feishu_module()
+    _base_feishu, _base_registration = load_base_platform("feishu")
     BASE_FEISHU_MODULE = getattr(_base_feishu, "__name__", "")
     FeishuAdapter = getattr(_base_feishu, "FeishuAdapter")
     normalize_feishu_message = getattr(_base_feishu, "normalize_feishu_message")
@@ -107,9 +107,9 @@ else:  # explicit contract stubs
         )
 
     _base_feishu = SimpleNamespace(register=_stub_register)
+    _base_registration = capture_platform_registration(_base_feishu)
 
 
-_base_registration = capture_platform_registration(_base_feishu)
 _base_apply_yaml_config = _base_registration["apply_yaml_config_fn"]
 
 
