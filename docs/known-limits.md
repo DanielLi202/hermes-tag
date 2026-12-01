@@ -8,12 +8,21 @@ Quick self-diagnosis:
 
 | Symptom | Likely cause | Section |
 | --- | --- | --- |
+| A platform stays down and logs `Failed to create adapter for platform` | enabled Tag adapter could not start | [Adapter startup](#adapter-startup) |
 | Bot answers @-mentions but seems blind to other group messages | missing `im:message.group_msg` | [Sensitive scopes](#sensitive-scopes) |
 | Bot dies/restarts when you run a second gateway or worker | one WebSocket per App ID | [Connection](#connection) |
 | Works on feishu.cn, silent on Lark international | no WS long-connection on Lark intl | [Connection](#connection) |
 | Replies intermittently dropped under load, 429 in logs | send rate limits | [Rate limits](#rate-limits) |
 | Large file/video never arrives | 30 MB media cap | [Media](#media) |
 | Can't add the bot to a company group | personal vs enterprise Feishu | [Account types](#account-types) |
+
+## Adapter startup
+
+If `<platform>_tag.enabled: true` and Tag cannot start, the platform stays down instead
+of starting the native adapter. Fix the reported error, or set Tag's `enabled: false` and
+the platform's `require_mention: true`. Also set `require_mention: true` before disabling
+or removing the plugin. For split Feishu or DingTalk adapters, see the
+[platform plugin setup and upgrade notes](../after-install.md#upgrading-to-v051).
 
 ## Connection
 

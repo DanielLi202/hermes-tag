@@ -2,15 +2,17 @@ import asyncio
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+import sys
 import tempfile
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
 for platform in ('FEISHU', 'SLACK', 'DINGTALK'):
     os.environ.setdefault(f'HERMES_PLUGIN_{platform}_USE_STUBS', '1')
 
-from hermes_tag.base import PROMPT_CONTRACT, _command_event
+import hermes_tag
+from hermes_tag.base import BasePlatformUnavailable, PROMPT_CONTRACT, _command_event, load_base_platform
 from hermes_tag.core import copy_event
 from hermes_tag.platforms import feishu, slack, dingtalk
 
@@ -163,6 +165,67 @@ class EventCompatTest(unittest.TestCase):
 
 
 class RegistrationCompatTest(unittest.TestCase):
+    def test_plugin_base_registration(self):
+        @dataclass
+        class Entry:
+            name: str
+            adapter_factory: object
+            source: str
+            plugin_name: str
+            check_fn: object = object()
+            env_enablement_fn: object = object()
+            future_field: object = object()
+
+        plugin_module = ModuleType('fake_feishu_plugin.adapter')
+
+        def native_factory(config):
+            return config
+
+        native_factory.__module__ = plugin_module.__name__
+        entry = Entry('feishu', native_factory, 'plugin', 'feishu')
+        registry = SimpleNamespace(loaded_entries=lambda: entries)
+        modules = {
+            'gateway.platform_registry': SimpleNamespace(platform_registry=registry),
+            plugin_module.__name__: plugin_module,
+        }
+        missing = ModuleNotFoundError(name='plugins.platforms.feishu')
+        with patch.dict(sys.modules, modules), patch('importlib.import_module', side_effect=missing):
+            entries = []
+            with self.assertRaises(BasePlatformUnavailable):
+                load_base_platform('feishu')
+            entries = [entry]
+            module, kwargs = load_base_platform('feishu')
+            self.assertIs(module, plugin_module)
+            self.assertEqual(kwargs, {key: value for key, value in vars(entry).items()
+                                      if key not in {'source', 'plugin_name'}})
+            entry.plugin_name = 'hermes-tag'
+            with self.assertRaises(BasePlatformUnavailable):
+                load_base_platform('feishu')
+
+        missing_dep = ModuleNotFoundError(name='feishu_sdk_dependency')
+        with patch.dict(sys.modules, modules), patch('importlib.import_module', side_effect=missing_dep):
+            with self.assertRaises(ModuleNotFoundError) as raised:
+                load_base_platform('feishu')
+            self.assertIs(raised.exception, missing_dep)
+
+    def test_register_skips_only_unavailable_wrapper_imports(self):
+        commands, platforms = [], []
+        ctx = SimpleNamespace(
+            register_command=lambda name, *args, **kwargs: commands.append(name),
+            register_platform=lambda **kwargs: platforms.append(kwargs['name']),
+        )
+        with patch.object(hermes_tag.importlib, 'import_module', side_effect=[
+            BasePlatformUnavailable('feishu'), slack, BasePlatformUnavailable('dingtalk'),
+        ]), self.assertLogs('hermes_tag', level='INFO') as logged:
+            hermes_tag.register(ctx)
+        self.assertEqual(commands, ['tag'])
+        self.assertEqual(platforms, ['slack'])
+        self.assertEqual([record.levelname for record in logged.records], ['INFO', 'INFO'])
+
+        with patch.object(hermes_tag.importlib, 'import_module', side_effect=RuntimeError('broken wrapper')):
+            with self.assertRaisesRegex(RuntimeError, 'broken wrapper'):
+                hermes_tag.register(ctx)
+
     def test_capture_rejects_unknown_attributes_and_wrong_call_count(self):
         from hermes_tag.base import capture_platform_registration
         for count in (0, 2):

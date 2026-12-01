@@ -1,7 +1,12 @@
 # DingTalk (钉钉)
 
-Hermes Tag supports DingTalk by wrapping Hermes's built-in DingTalk adapter (Stream Mode), the same
-mixin pattern used for Slack. Enable it with a `dingtalk_tag` block (mirrors `feishu_tag` / `slack_tag`):
+Hermes Tag wraps the DingTalk adapter (Stream Mode). The adapter is built into Hermes through
+0.23.5. On 0.23.6 or later, run `hermes plugins install dingtalk` to install the Hermes Labs
+plugin, which is not supported by Nous Research. Restart the gateway after installing or updating
+it. If the adapter is missing, Tag skips DingTalk only. On 0.23.6+, loading and adapter construction
+are tested; a live round trip is not.
+
+Enable DingTalk Tag with a `dingtalk_tag` block (mirrors `feishu_tag` / `slack_tag`):
 
 ```yaml
 platforms:

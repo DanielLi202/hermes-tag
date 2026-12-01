@@ -209,11 +209,8 @@ def adapter_factory(config: PlatformConfig) -> SlackAdapter:
     data = _slack_tag_extra(config)
     if not data.get("enabled"):
         return _base_build_adapter(config)
-    try:
-        return SlackTagAdapter(config, _slack_tag_config(config))
-    except Exception:
-        # ponytail: bad slack_tag config must not brick the normal Slack platform.
-        return _base_build_adapter(config)
+    # A native fallback with require_mention: false would admit unmentioned group messages.
+    return SlackTagAdapter(config, _slack_tag_config(config))
 
 
 def register(ctx: Any) -> None:

@@ -6,7 +6,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Version: 0.5.0](https://img.shields.io/badge/version-0.5.0-blue.svg) ![hermes-agent: tested against v0.22.5](https://img.shields.io/badge/hermes--agent-tested%20against%20v0.22.5-blue.svg) ![Python: 3.14](https://img.shields.io/badge/python-3.14-blue.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Version: 0.5.1](https://img.shields.io/badge/version-0.5.1-blue.svg) ![hermes-agent: tested: v0.22.5, v0.23.5, main](https://img.shields.io/badge/hermes--agent-tested%3A%20v0.22.5%2C%20v0.23.5%2C%20main-blue.svg) ![Python: 3.14](https://img.shields.io/badge/python-3.14-blue.svg)
 
 <p align="center"><img src="docs/demo.zh.gif" alt="在飞书群里先发三张图、再补几句说明、夹一句无关的「中午吃饭」，最后才 @ Hermes Tag——它在对话内回复，综合三张图的原图、你的说明和相关讨论，按编号给出关键结论，无关的那句不进结论。" width="760"></p>
 
@@ -14,9 +14,9 @@
 
 ## 这是什么
 
-Hermes Tag 是 Hermes 的一个 Claude-Tag 式**上下文选择层**，面向飞书 / Lark（以及 Slack）。它**覆盖** Hermes 内置的飞书平台，而不是新增一个平台。每个启用的群拥有一个共享的智能体身份，它只在被 @ 时回复。
+Hermes Tag 是 Hermes 的一个 Claude-Tag 式**上下文选择层**，面向飞书 / Lark（以及 Slack）。它**覆盖** Hermes 的飞书平台，而不是新增一个平台。每个启用的群拥有一个共享的智能体身份，它只在被 @ 时回复。
 
-它在 Hermes 内置频道之上独有地补足的能力：
+它在 Hermes 频道之上独有地补足的能力：
 
 1. **迟到的 @，完整的上下文。** 你可以在 @ 它之前就把上下文铺散开——图片、一段说明、别人的回复——等你终于 @ 它，它会跨时间、跨图文重建出恰当的有界证据：那几张图的原图、你的说明、相关的讨论。不是只看触发那一句，也不是整段聊天记录。
 2. **记忆按群隔离，by design。** 长期记忆只来自 @ 互动，并且只停留在那个群——一个群的记忆不会泄露到另一个群，也不会变成你的全部账号历史。没有跨频道的“workspace 记忆”；这种隔离就是隐私承诺。
@@ -26,14 +26,14 @@ Hermes Tag 是 Hermes 的一个 Claude-Tag 式**上下文选择层**，面向飞
 
 **当前已交付 vs. 路线图。** 已交付：有界的多模态证据、Tier-0/Tier-1 记忆、按群隔离、管理员生命周期控制、脱敏审计——在飞书 / Lark 与 Slack 上。钉钉也已支持，但**能力受限**：钉钉机器人在群里只能收到 @ 它的消息（没有飞书 `im:message.group_msg` 的等价权限），因此**群内环境上下文（Tier-0）在钉钉上不可用**——详见 [docs/dingtalk.md](docs/dingtalk.md)。路线图：更深入的连接器 / 来源绑定能力。Claude-Tag 是我们对标与追赶的目标，而不是声称它的每个能力都已经交付。
 
-本仓库、Python / pip 包名与清单名均为 `hermes-tag`。
+仓库和插件清单均使用 `hermes-tag` 这个名称。
 
 ## 安全与风险提示（使用前必读）
 
 - `enabled_chats` 白名单是存储与处理的边界。
 - **Tier-0 会存消息正文。** bot 在启用群里收到的每条消息都会作为 Tier-0 短期上下文存下来，**包括正文**。飞书上只有 `granted_scopes` 包含 `im:message.group_msg` 时才会存；Slack 和钉钉上总是会存。默认每个群最多 500 条（`tier0_max_count`）。超过 24 小时（`tier0_ttl_seconds`）的记录，要等该群下一次有消息被存储时才会被删除，所以安静的群可能保留得更久。
 - **Tier-1 会存提问和回复。** 每次 @ 互动都会写入一条 Tier-1 记忆，格式为 `question=<消息正文>; conclusion=<回复正文>`。私聊里的每一轮都算作 @。一个群超过 `tier1_max_count`（默认 100 条）后，较早的记忆会被合并。Tier-1 没有时间上限。
-- 两者都存在一个明文 SQLite 文件里（声明的 `encryption_posture` 为 `plaintext-db-on-local-disk`），路径为 `<hermes home>/plugin-data/hermes-tag/<platform>-tag.sqlite3`，配置了 `db_path` 时以它为准。已存消息自带的附件会复制到同级的 `<sqlite 文件名>.media` 目录。被引用消息中的媒体由内置 adapter 下载到 Hermes 的媒体缓存，每次下载都生成一个新文件。插件会删除所有这些文件：用完当轮即删；如果作为 Tier-0 上下文保留，就在 clear 或过期清理时删除。
+- 两者都存在一个明文 SQLite 文件里（声明的 `encryption_posture` 为 `plaintext-db-on-local-disk`），路径为 `<hermes home>/plugin-data/hermes-tag/<platform>-tag.sqlite3`，配置了 `db_path` 时以它为准。已存消息自带的附件会复制到同级的 `<sqlite 文件名>.media` 目录。被引用消息中的媒体由原生适配器下载到 Hermes 的媒体缓存，每次下载都生成一个新文件。插件会删除所有这些文件：用完当轮即删；如果作为 Tier-0 上下文保留，就在 clear 或过期清理时删除。
 - 在飞书上，插件会用 bot 凭据自行调用以下飞书开放平台 API：
   - `application.v6.scope.list`：每个进程一次，核对应用是否真的拥有 `granted_scopes` 声称的 `im:message.group_msg`；
   - `im.v1.message.get` 和消息资源下载：用于读取被引用的消息；
@@ -50,12 +50,28 @@ Hermes Tag 是 Hermes 的一个 Claude-Tag 式**上下文选择层**，面向飞
 
 | 项 | 要求 |
 | --- | --- |
-| hermes-agent | `>=0.22.5` (tested: `v0.22.5`) |
-| lark-oapi | `1.6.8` |
+| hermes-agent | `>=0.22.5`（已测试：`v0.22.5`、`v0.23.5`、带平台插件的 main `0f3d793`） |
+| lark-oapi | Hermes 0.22.5 用 `1.6.8`，0.23.5 用 `1.7.5`；从 0.23.6 起由 `feishu` 插件提供（`>=1.7.5,<2`） |
 | Python | `3.14` |
 | 必需环境变量 | `FEISHU_APP_ID` + `FEISHU_APP_SECRET` |
 
 Hermes 会检查 manifest 中的 `requires_hermes: ">=0.22.5"` 要求。
+
+飞书和钉钉适配器在 Hermes 0.23.5 及以前内置。从 0.23.6 起，如果当前配置有飞书凭据，
+Hermes 会在网关启动时安装 Nous Research 官方的 `feishu` 插件。如果关闭了
+`security.allow_lazy_installs`，请运行 `hermes plugins install feishu`。
+钉钉请运行 `hermes plugins install dingtalk`，该插件由 Hermes Labs 提供，
+不属于 Nous Research 的支持范围。安装或更新平台插件后请重启网关。
+缺少某个平台插件时，Tag 只跳过该平台；只用 Slack 不需要安装这两个插件。
+
+**先把 Tag 升到 0.5.1，再把 Hermes 升到 0.23.5 以上。** Tag 0.5.0 在 Hermes
+0.23.6 及以上无法加载，飞书会由原生适配器接管；如果仍设为 `require_mention: false`，
+未 @ 机器人的群消息可能被放行。不要只把 Tag 回退到 0.5.0：应同时回退 Hermes，
+或先设为 `require_mention: true`。任何 Hermes 版本上，禁用或卸载 Tag 前也应先设为 `true`。升级命令见 [after-install.md](after-install.md#upgrading-to-v051)。
+
+如果已启用 Tag 但启动失败，对应平台不会启动，Hermes 会记录
+`Failed to create adapter for platform`。请修复错误，或禁用该平台的 Tag 并设为
+`require_mention: true`。
 
 ## 快速开始（<60 秒）
 

@@ -11,10 +11,6 @@ from ..core import TagConfig, TagStore, default_db_path
 BASE_DINGTALK_MODULE = ""
 
 
-def _load_base_dingtalk_module() -> Any:
-    return load_base_platform("dingtalk")[0]
-
-
 if os.getenv("HERMES_PLUGIN_DINGTALK_USE_STUBS") != "1":
     from gateway.config import PlatformConfig
     from gateway.platforms.base import MessageEvent, MessageType
@@ -173,11 +169,8 @@ def adapter_factory(config: PlatformConfig) -> DingTalkAdapter:
     data = _dingtalk_tag_extra(config)
     if not data.get("enabled"):
         return _base_build_adapter(config)
-    try:
-        return DingTalkTagAdapter(config, _dingtalk_tag_config(config))
-    except Exception:
-        # ponytail: bad dingtalk_tag config must not brick the normal DingTalk platform.
-        return _base_build_adapter(config)
+    # A native fallback with require_mention: false would admit unmentioned group messages.
+    return DingTalkTagAdapter(config, _dingtalk_tag_config(config))
 
 
 def register(ctx: Any) -> None:
@@ -196,7 +189,6 @@ __all__ = [
     "TagConfig",
     "TagStore",
     "_dingtalk_tag_config",
-    "_load_base_dingtalk_module",
     "_merge_dingtalk_tag_extra",
     "adapter_factory",
     "apply_yaml_config",

@@ -1,12 +1,7 @@
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-_src = Path(__file__).with_name("src")
-if str(_src) not in sys.path:
-    sys.path.insert(0, str(_src))
-
-from hermes_tag import register  # noqa: E402
+# Hermes owns hermes_plugins.<slug>.* per profile and evicts it on reload;
+# a top-level hermes_tag would outlive the adapter it wraps.
+from .src.hermes_tag import register
 
 __all__ = ["register"]

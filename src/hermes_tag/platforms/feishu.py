@@ -21,10 +21,6 @@ from ..core import TagConfig as FeishuTagConfig, TagStore as FeishuTagStore
 BASE_FEISHU_MODULE = ""
 
 
-def _load_base_feishu_module() -> Any:
-    return load_base_platform("feishu")[0]
-
-
 if os.getenv("HERMES_PLUGIN_FEISHU_USE_STUBS") != "1":
     from gateway.config import PlatformConfig
     from gateway.platforms.base import MessageEvent, MessageType
@@ -254,11 +250,8 @@ def adapter_factory(config: PlatformConfig) -> FeishuAdapter:
     data = _tag_extra(config)
     if not data.get("enabled"):
         return FeishuAdapter(config)
-    try:
-        return FeishuTagAdapter(config, FeishuTagConfig.from_platform_config(config))
-    except Exception:
-        # ponytail: gateway has no built-in fallback after plugin override; bad tag config must not brick Feishu.
-        return FeishuAdapter(config)
+    # A native fallback with require_mention: false would admit unmentioned group messages.
+    return FeishuTagAdapter(config, FeishuTagConfig.from_platform_config(config))
 
 
 def _node_get(node: Any, key: str) -> Any:
@@ -356,7 +349,6 @@ __all__ = [
     "PlatformConfig",
     "_event_mentions",
     "_is_mentioned",
-    "_load_base_feishu_module",
     "_merge_feishu_tag_extra",
     "_raw_feishu_message",
     "_raw_sender_open_id",

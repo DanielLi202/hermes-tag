@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # GitHub mails the owner when a scheduled run fails.
+  schedule:
+    - cron: "23 3 * * 1"
 
 jobs:
   test:
@@ -20,6 +23,19 @@ jobs:
 
   real-hermes:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: v0.22.5
+            ref: v0.22.5
+            extras: "--extra feishu --extra slack --extra dingtalk --extra cron"
+          - version: v0.23.5
+            ref: v0.23.5
+            extras: "--extra feishu --extra slack --extra dingtalk --extra cron"
+          - version: main
+            ref: 0f3d79346c3aeb267d285d32563422959cd225bd
+            extras: "--extra slack --extra cron"
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -34,8 +50,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: NousResearch/hermes-agent
-          ref: v0.22.5
+          ref: ${{ matrix.version == 'main' && github.event_name == 'schedule' && 'main' || matrix.ref }}
           path: hermes-agent
+      - uses: actions/checkout@v4
+        if: matrix.version == 'main'
+        with:
+          repository: NousResearch/hermes-official-plugins
+          ref: ${{ github.event_name == 'schedule' && 'main' || '5704038b05eb6ff476036b2eef03c02aed6a91c6' }}
+          path: hermes-official-plugins
+      - uses: actions/checkout@v4
+        if: matrix.version == 'main'
+        with:
+          repository: NousResearch/hermes-labs-plugins
+          ref: ${{ github.event_name == 'schedule' && 'main' || '7d46f6daf8cd37b300b79d9286a8f82a94f3e904' }}
+          path: hermes-labs-plugins
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -43,9 +71,16 @@ jobs:
       - name: Prepare real Hermes
         working-directory: hermes-agent
         run: |
-          uv sync --frozen --extra feishu --extra slack --extra dingtalk --extra cron
+          uv sync --frozen ${{ matrix.extras }}
           echo "$UV_PROJECT_ENVIRONMENT/bin" >> "$GITHUB_PATH"
           mkdir -p "$HERMES_HOME"
+      - name: Prepare split platform plugins
+        if: matrix.version == 'main'
+        run: |
+          feishu="$GITHUB_WORKSPACE/hermes-official-plugins/feishu"
+          dingtalk="$GITHUB_WORKSPACE/hermes-labs-plugins/dingtalk"
+          uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" -r "$feishu/pyproject.toml" -r "$dingtalk/pyproject.toml"
+          echo "HERMES_TAG_PLATFORM_PLUGINS=$feishu:$dingtalk" >> "$GITHUB_ENV"
       - name: Export plugin working tree
         working-directory: plugin
         run: |
