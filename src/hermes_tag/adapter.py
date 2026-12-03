@@ -31,7 +31,6 @@ from .platforms.feishu import (
     PlatformConfig,
     _event_mentions,
     _is_mentioned,
-    _load_base_feishu_module,
     _merge_feishu_tag_extra,
     _raw_feishu_message,
     adapter_factory,

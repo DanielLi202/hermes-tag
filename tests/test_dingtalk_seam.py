@@ -96,11 +96,11 @@ class DingTalkSeamTest(unittest.TestCase):
         self.assertEqual(asyncio.run(adapter._download_media("p1", {"id": "x"})), ("", ""))
 
     def test_adapter_factory_enabled_disabled_and_malformed(self):
-        self.assertIsInstance(adapter_factory(cfg(enabled=False)), DingTalkAdapter)
-        self.assertNotIsInstance(adapter_factory(cfg(enabled=False)), DingTalkTagAdapter)
+        self.assertIs(type(adapter_factory(PlatformConfig())), DingTalkAdapter)
+        self.assertIs(type(adapter_factory(cfg(enabled=False))), DingTalkAdapter)
         self.assertIsInstance(adapter_factory(cfg(enabled=True)), DingTalkTagAdapter)
-        self.assertIsInstance(adapter_factory(PlatformConfig({"dingtalk_tag": {"enabled": True}})), DingTalkAdapter)
-        self.assertNotIsInstance(adapter_factory(PlatformConfig({"dingtalk_tag": {"enabled": True}})), DingTalkTagAdapter)
+        with self.assertRaisesRegex(ValueError, "enabled_chats requires at least one"):
+            adapter_factory(PlatformConfig({"dingtalk_tag": {"enabled": True, "enabled_chats": [], "db_path": "unused.sqlite3"}}))
 
     def test_register_exposes_dingtalk_platform_kwargs(self):
         captured = {}

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field, replace
-import importlib
 import json
 import os
 from types import SimpleNamespace
@@ -15,20 +14,17 @@ from ..base import (
     _tag_extra,
     assert_real_seams,
     capture_platform_registration,
+    load_base_platform,
 )
 from ..core import TagConfig as FeishuTagConfig, TagStore as FeishuTagStore
 
 BASE_FEISHU_MODULE = ""
 
 
-def _load_base_feishu_module() -> Any:
-    return importlib.import_module("plugins.platforms.feishu.adapter")
-
-
 if os.getenv("HERMES_PLUGIN_FEISHU_USE_STUBS") != "1":
     from gateway.config import PlatformConfig
     from gateway.platforms.base import MessageEvent, MessageType
-    _base_feishu = _load_base_feishu_module()
+    _base_feishu, _base_registration = load_base_platform("feishu")
     BASE_FEISHU_MODULE = getattr(_base_feishu, "__name__", "")
     FeishuAdapter = getattr(_base_feishu, "FeishuAdapter")
     normalize_feishu_message = getattr(_base_feishu, "normalize_feishu_message")
@@ -107,9 +103,9 @@ else:  # explicit contract stubs
         )
 
     _base_feishu = SimpleNamespace(register=_stub_register)
+    _base_registration = capture_platform_registration(_base_feishu)
 
 
-_base_registration = capture_platform_registration(_base_feishu)
 _base_apply_yaml_config = _base_registration["apply_yaml_config_fn"]
 
 
@@ -254,11 +250,8 @@ def adapter_factory(config: PlatformConfig) -> FeishuAdapter:
     data = _tag_extra(config)
     if not data.get("enabled"):
         return FeishuAdapter(config)
-    try:
-        return FeishuTagAdapter(config, FeishuTagConfig.from_platform_config(config))
-    except Exception:
-        # ponytail: gateway has no built-in fallback after plugin override; bad tag config must not brick Feishu.
-        return FeishuAdapter(config)
+    # A native fallback with require_mention: false would admit unmentioned group messages.
+    return FeishuTagAdapter(config, FeishuTagConfig.from_platform_config(config))
 
 
 def _node_get(node: Any, key: str) -> Any:
@@ -356,7 +349,6 @@ __all__ = [
     "PlatformConfig",
     "_event_mentions",
     "_is_mentioned",
-    "_load_base_feishu_module",
     "_merge_feishu_tag_extra",
     "_raw_feishu_message",
     "_raw_sender_open_id",

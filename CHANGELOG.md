@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.1] - Unreleased
+
+### Fixed
+
+- Keep loading when Hermes no longer bundles DingTalk or Feishu in core: wrap the adapter registered by the
+  `dingtalk` / `feishu` platform plugin instead (read via `gateway.platform_registry`), and skip only that
+  platform's wrapper when no adapter is registered, instead of failing the whole plugin.
+- Use Hermes's plugin loader namespace so updating or disabling Feishu takes effect on reload,
+  and profiles in the same process do not share the wrapped adapter.
+
+### Changed
+
+- Remove the pip entry point. Install with `hermes plugins install DanielLi202/hermes-tag`.
+- On all supported Hermes versions, an enabled Tag adapter that cannot start leaves that platform
+  down and logs an ERROR instead of silently starting the native adapter.
+- Plugin logger names now use `hermes_plugins.hermes_tag.src.hermes_tag.*`.
+- CI tests Hermes v0.22.5, v0.23.5, and main with the split platform plugins. The main leg uses
+  pinned revisions for pushes and pull requests and follows upstream heads weekly.
+
 ## [0.5.0] - 2026-11-03
 
 ### Changed

@@ -1,7 +1,7 @@
 # AGENTS.md — install & configure Hermes Tag (for AI agents)
 
 You are installing the `hermes-tag` plugin into a Hermes install. This file is the deterministic
-recipe; `README.md` is the human-facing surface. The plugin overrides Hermes's built-in Feishu
+recipe; `README.md` is the human-facing surface. The plugin overrides Hermes's Feishu
 platform (and supports Slack); it is not a new platform.
 
 ## TL;DR
@@ -12,7 +12,11 @@ platform (and supports Slack); it is not a new platform.
 
 ## 1. What you (the agent) can do autonomously
 
-_Precondition: this targets Hermes >=`0.22.5` (tested at `v0.22.5`) with **Python 3.14**. If `hermes plugins install` or the
+_Precondition: Hermes >=`0.22.5` with **Python 3.14**, tested on `v0.22.5`, `v0.23.5`, and main
+`0f3d793` with the platform plugins. Feishu is built in through 0.23.5. From 0.23.6, Hermes
+installs Nous Research's `feishu` plugin at gateway startup for profiles with Feishu credentials,
+unless `security.allow_lazy_installs` is off; in that case, run `hermes plugins install feishu`.
+Restart the gateway after installing or updating the platform plugin. If installation or the
 adapter path errors, check `hermes --version` before debugging further._
 
 1. Run the install command.
@@ -63,7 +67,7 @@ Slack is optional and additive — see `after-install.md` → "Slack config" (it
 manifest step that also can't be skipped).
 
 ## 4. Acceptance checks (run these; report real output)
-1. Plugin loaded: `hermes --profile PROFILE plugins list --plain --no-bundled` → `hermes-tag` shows enabled.
+1. Plugin loaded: `hermes --profile PROFILE plugins list --plain --no-bundled` → `hermes-tag` shows enabled. On Hermes >=0.23.6, `feishu` must also show enabled.
 2. Gateway connected: restart, then the gateway log shows `Connected in websocket mode (feishu)` and
    `Gateway running with N platform(s)`.
 3. Mention gating: in a pilot group, `/tag admin count` (no mention) → **no reply**;

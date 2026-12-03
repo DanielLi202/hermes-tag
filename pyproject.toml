@@ -1,12 +1,9 @@
 [project]
 name = "hermes-tag"
-version = "0.5.0"
+version = "0.5.1"
 description = "Hermes Feishu tag platform plugin"
 requires-python = ">=3.11"
 dependencies = []
-
-[project.entry-points."hermes_agent.plugins"]
-hermes-tag = "hermes_tag:register"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

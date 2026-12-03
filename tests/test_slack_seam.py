@@ -77,8 +77,13 @@ class SlackSeamTest(unittest.TestCase):
         self.assertIsNotNone(asyncio.run(adapter.handle_message(tag_slash)))
         self.assertIn("tag commands:", adapter.sent[-1][1])
 
-        self.assertIsInstance(adapter_factory(PlatformConfig({"slack_tag": {"enabled": False}})), SlackAdapter)
         self.assertTrue(issubclass(MessageEvent, object))
+
+    def test_adapter_factory_disabled_or_malformed(self):
+        for extra in ({}, {"slack_tag": {"enabled": False}}):
+            self.assertIs(type(adapter_factory(PlatformConfig(extra))), SlackAdapter)
+        with self.assertRaisesRegex(ValueError, "enabled_chats requires at least one"):
+            adapter_factory(PlatformConfig({"slack_tag": {"enabled": True, "enabled_chats": [], "db_path": "unused.sqlite3"}}))
 
     def test_slack_tier0_context_does_not_require_feishu_scope(self):
         tmp = tempfile.NamedTemporaryFile(delete=False)

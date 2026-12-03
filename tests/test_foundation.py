@@ -4,13 +4,16 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 import stat
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 os.environ.setdefault("HERMES_PLUGIN_FEISHU_USE_STUBS", "1")
 
 import hermes_tag.adapter as mod
 from hermes_tag import FeishuTagAdapter, FeishuTagConfig, MessageEvent, PlatformConfig, TagEngine, adapter_factory, assert_real_seams, register
+from hermes_tag.platforms.feishu import FeishuAdapter
 from hermes_tag.platforms.feishu import _keep_pure_self_mention
 
 
@@ -57,9 +60,12 @@ class FoundationV2Test(unittest.TestCase):
         self.assertEqual(direct["feishu_tag"]["enabled_chats"], ["oc-direct"])
 
     def test_factory_falls_back_when_tag_unconfigured_or_disabled(self):
-        self.assertNotIsInstance(adapter_factory(PlatformConfig()), FeishuTagAdapter)
-        disabled=PlatformConfig({"feishu_tag":{"enabled":False}})
-        self.assertNotIsInstance(adapter_factory(disabled), FeishuTagAdapter)
+        for extra in ({}, {"feishu_tag": {"enabled": False}}):
+            self.assertIs(type(adapter_factory(PlatformConfig(extra))), FeishuAdapter)
+
+    def test_factory_rejects_enabled_tag_with_no_chats(self):
+        with self.assertRaisesRegex(ValueError, "enabled_chats requires at least one"):
+            adapter_factory(PlatformConfig({"feishu_tag": {"enabled": True, "enabled_chats": [], "db_path": "unused.sqlite3"}}))
 
     def test_factory_enables_only_with_valid_tag_config(self):
         cfg=temp_config()
@@ -74,10 +80,17 @@ class FoundationV2Test(unittest.TestCase):
             self.assertNotIn(invalid, text)
 
     def test_root_directory_plugin_entrypoint_exposes_register(self):
-        spec=importlib.util.spec_from_file_location("hermes_tag_root", "__init__.py")
-        root=importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(root)
-        self.assertIs(root.register, register)
+        name = "hermes_tag_root"
+        path = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            name, path / "__init__.py", submodule_search_locations=[str(path)],
+        )
+        root = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {name: root}), patch.object(sys, "path", sys.path[:]):
+            before = sys.path[:]
+            spec.loader.exec_module(root)
+            self.assertEqual(root.register.__module__, f"{name}.src.hermes_tag")
+            self.assertEqual(sys.path, before)
 
     def test_send_selfcheck_requires_async_content_signature(self):
         a=FeishuTagAdapter(PlatformConfig(), temp_config())
@@ -182,7 +195,7 @@ class FoundationV2Test(unittest.TestCase):
         text=Path("docs/design/repair-evidence.md").read_text(encoding="utf-8")
         self.assertIn("R4 live smoke is blocked", text)
 
-    def test_after_install_documents_receive_all_and_no_brick_fallback(self):
+    def test_after_install_documents_receive_all_and_disabled_fallback(self):
         text=Path("after-install.md").read_text(encoding="utf-8")
         self.assertIn("require_mention: false", text)
         self.assertIn("feishu_tag:", text)

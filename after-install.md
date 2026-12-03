@@ -31,7 +31,15 @@ Set these in the same environment as Hermes:
 - `SLACK_BOT_TOKEN` (only when enabling Slack)
 - `SLACK_APP_TOKEN` (only when enabling Slack Socket Mode)
 
-**Python 3.14** and `lark-oapi==1.6.8` are expected from the pinned Hermes Feishu environment.
+Use **Python 3.14**. Hermes v0.22.5 pins `lark-oapi` to 1.6.8 and v0.23.5 pins it to 1.7.5.
+From 0.23.6, the `feishu` plugin supplies `lark-oapi` (`>=1.7.5,<2`).
+
+Feishu and DingTalk are built in through Hermes 0.23.5. From 0.23.6, Hermes installs Nous
+Research's official `feishu` plugin at gateway startup if the profile has Feishu credentials.
+If `security.allow_lazy_installs` is off, run `hermes plugins install feishu` instead.
+For DingTalk, run `hermes plugins install dingtalk` to install the Hermes Labs plugin
+(not supported by Nous Research). Restart the gateway after installing or updating either plugin.
+Tag skips only the missing platform; Slack-only use needs neither plugin.
 
 ## Minimal config
 
@@ -60,7 +68,7 @@ platforms:
         max_context_chars: 4000
 ```
 
-The plugin also accepts the legacy top-level `extra.feishu_tag` shape and bridges it into the Feishu platform config at load time. Without `feishu_tag.enabled: true`, the adapter factory falls back to the built-in Feishu-equivalent adapter so enabling the plugin does not brick Feishu.
+The plugin also accepts the legacy top-level `extra.feishu_tag` shape and bridges it into the Feishu platform config at load time. When Tag is not enabled for a platform, the adapter factory falls back to the native adapter. If `<platform>_tag.enabled: true` and Tag cannot start, that platform stays down and Hermes logs `Failed to create adapter for platform`. Fix the config, or set Tag's `enabled: false` and `require_mention: true` for the platform.
 
 ## Slack config
 
@@ -290,9 +298,10 @@ Run this sequence for each profile that enables Slack. Replace `PROFILE`, `CHANN
 
 ## Troubleshooting checklist
 
-- Default Feishu stops after installing the plugin: verify the plugin imports
-  the current base adapter path, `plugins.platforms.feishu.adapter`; older
-  Hermes builds used `gateway.platforms.feishu`.
+- Feishu does not start: through Hermes 0.23.5 the base adapter is
+  `plugins.platforms.feishu.adapter`; from 0.23.6 verify the `feishu` platform
+  plugin is enabled. If the log says `Failed to create adapter for platform`,
+  check the Tag configuration and the adapter error.
 - DM works but group does not respond: verify group messages include a real
   Feishu mention payload under `event.message.mentions` and that
   `bot_open_id` matches the bot.
@@ -306,6 +315,24 @@ Run this sequence for each profile that enables Slack. Replace `PROFILE`, `CHANN
 
 - Slackbot says `/tag` is not a valid command: regenerate `hermes slack manifest` after `hermes-tag` is enabled, save it in Slack App Manifest, and reinstall the app if prompted.
 - Slackbot says `/tag` failed because the app did not respond: the manifest is saved, but the running Socket Mode matcher is stale. Restart the gateway and verify `/tag` appears after running `docs/slack-manifest-add-tag.py` on the generated manifest.
+
+## Upgrading to v0.5.1
+
+Update Hermes Tag to 0.5.1 **before** upgrading Hermes past 0.23.5. Tag 0.5.0
+does not load on 0.23.6 or later; Hermes then serves Feishu through its native
+adapter, where `require_mention: false` can admit unmentioned group messages.
+Do not roll back only Tag to 0.5.0 on those versions: roll back Hermes too, or
+set `require_mention: true` first. On any Hermes version, set it to `true` before
+disabling or removing Tag. No storage migration is needed from 0.5.0.
+
+How to update depends on how Tag was installed:
+
+- From git (`hermes plugins install DanielLi202/hermes-tag`): `hermes plugins update hermes-tag`.
+- Pinned with `--ref`: reinstall with `--force --ref <full commit SHA of v0.5.1>`; `update` keeps the pin.
+- From the Hermes catalog (`hermes plugins install hermes-tag`): `hermes plugins update hermes-tag` installs the
+  version the catalog pins. Until the catalog lists 0.5.1, stay on Hermes 0.23.5 or earlier, or reinstall from git.
+
+Then restart the gateway and check that `hermes plugins list --plain --no-bundled` shows 0.5.1.
 
 ## Upgrading from v0.4.0: move retained data once
 

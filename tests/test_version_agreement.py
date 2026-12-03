@@ -17,6 +17,7 @@ class VersionAgreementTest(unittest.TestCase):
     def test_plugin_yaml_matches_pyproject_version(self):
         pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
         self.assertEqual(plugin_yaml_version(), pyproject["project"]["version"])
+        self.assertNotIn("hermes_agent.plugins", pyproject["project"].get("entry-points", {}))
 
 
 if __name__ == "__main__":

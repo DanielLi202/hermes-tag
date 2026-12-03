@@ -1,26 +1,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import importlib
 import os
 from types import SimpleNamespace
 from typing import Any
 
-from ..base import HermesCronAPI, TagAdapterMixin, assert_real_seams, capture_platform_registration
+from ..base import HermesCronAPI, TagAdapterMixin, assert_real_seams, capture_platform_registration, load_base_platform
 from ..core import TagConfig, TagStore, default_db_path
 
 BASE_DINGTALK_MODULE = ""
-
-
-def _load_base_dingtalk_module() -> Any:
-    return importlib.import_module("plugins.platforms.dingtalk.adapter")
 
 
 if os.getenv("HERMES_PLUGIN_DINGTALK_USE_STUBS") != "1":
     from gateway.config import PlatformConfig
     from gateway.platforms.base import MessageEvent, MessageType
 
-    _base_dingtalk = _load_base_dingtalk_module()
+    _base_dingtalk, _base_registration = load_base_platform("dingtalk")
     BASE_DINGTALK_MODULE = getattr(_base_dingtalk, "__name__", "")
     DingTalkAdapter = getattr(_base_dingtalk, "DingTalkAdapter")
 else:  # explicit contract stubs
@@ -74,9 +69,9 @@ else:  # explicit contract stubs
         )
 
     _base_dingtalk = SimpleNamespace(register=_stub_register)
+    _base_registration = capture_platform_registration(_base_dingtalk)
 
 
-_base_registration = capture_platform_registration(_base_dingtalk)
 _base_apply_yaml_config = _base_registration["apply_yaml_config_fn"]
 _base_build_adapter = _base_registration["adapter_factory"]
 
@@ -174,11 +169,8 @@ def adapter_factory(config: PlatformConfig) -> DingTalkAdapter:
     data = _dingtalk_tag_extra(config)
     if not data.get("enabled"):
         return _base_build_adapter(config)
-    try:
-        return DingTalkTagAdapter(config, _dingtalk_tag_config(config))
-    except Exception:
-        # ponytail: bad dingtalk_tag config must not brick the normal DingTalk platform.
-        return _base_build_adapter(config)
+    # A native fallback with require_mention: false would admit unmentioned group messages.
+    return DingTalkTagAdapter(config, _dingtalk_tag_config(config))
 
 
 def register(ctx: Any) -> None:
@@ -197,7 +189,6 @@ __all__ = [
     "TagConfig",
     "TagStore",
     "_dingtalk_tag_config",
-    "_load_base_dingtalk_module",
     "_merge_dingtalk_tag_extra",
     "adapter_factory",
     "apply_yaml_config",
