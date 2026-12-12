@@ -1,5 +1,7 @@
 # Hermes Tag after install
 
+[English](after-install.md) · [中文](after-install.zh-CN.md)
+
 Hermes installs this plugin by cloning the repo; it does not install Python dependencies from `pyproject.toml`.
 
 ## Install paths — who does what
